@@ -1,0 +1,93 @@
+{
+  "generated_at": "2026-12-09T15:28:01+09:00",
+  "session": {
+    "id": "range_am",
+    "label": "レンジ・回転スキャル時間",
+    "hint": "値幅が収縮する時間帯。逆張りで小さく何度も回転して利益を積む",
+    "pair": null,
+    "max_units": 0,
+    "pair_units": null,
+    "start": "10:30",
+    "end": "16:30",
+    "dst": false,
+    "now_jst": "2026-12-09T15:27:59+09:00"
+  },
+  "verdict": {
+    "id": "range",
+    "title": "レンジ逆張り・短期スキャル狙い（値幅小・回転重視）",
+    "detail": "大きなトレンドは出にくい時間帯です。レンジの端で逆張りし、小さな値幅を何度も回転させて利益を積み増します。",
+    "scores": {
+      "nzdjpy": 25.5,
+      "gbpjpy": 22.1
+    },
+    "event_boost": 0.0,
+    "event_title": null
+  },
+  "pairs": [
+    {
+      "key": "nzdjpy",
+      "symbol": "NZDJPY=X",
+      "tv_symbol": "FX:NZDJPY",
+      "name": "NZドル/円",
+      "short": "NZD/JPY",
+      "price": 87.349,
+      "prev_close": 87.403,
+      "live": false,
+      "change": -0.054,
+      "change_pct": -0.062,
+      "indicators": {
+        "ema9": 87.352,
+        "ema21": 87.319,
+        "ma5": 87.338,
+        "ma25": 87.351,
+        "ma75": 87.049,
+        "swing_high": 87.647,
+        "swing_low": 86.751,
+        "rsi": 54.0,
+        "atr": 0.103,
+        "atr_avg": 0.129,
+        "vol_ratio": 0.8,
+        "momentum": -0.95,
+        "hour_range": 0.139,
+        "adr": 0.591,
+        "day_high": 87.647,
+        "day_low": 86.751
+      },
+      "session_max_units": 0,
+      "updated_at": "2026-12-09T15:28:01+09:00"
+    },
+    {
+      "key": "gbpjpy",
+      "symbol": "GBPJPY=X",
+      "tv_symbol": "FX:GBPJPY",
+      "name": "ポンド/円",
+      "short": "GBP/JPY",
+      "price": 209.604,
+      "prev_close": 209.636,
+      "live": false,
+      "change": -0.032,
+      "change_pct": -0.015,
+      "indicators": {
+        "ema9": 209.557,
+        "ema21": 209.482,
+        "ma5": 209.579,
+        "ma25": 209.469,
+        "ma75": 209.157,
+        "swing_high": 209.678,
+        "swing_low": 209.227,
+        "rsi": 62.6,
+        "atr": 0.095,
+        "atr_avg": 0.104,
+        "vol_ratio": 0.91,
+        "momentum": 0.49,
+        "hour_range": 0.18,
+        "adr": 1.134,
+        "day_high": 209.678,
+        "day_low": 208.955
+      },
+      "session_max_units": 0,
+      "updated_at": "2026-12-09T15:28:01+09:00"
+    }
+  ],
+  "errors": []
+}
