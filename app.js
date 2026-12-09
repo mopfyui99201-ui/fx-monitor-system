@@ -868,45 +868,23 @@ function quoteReferenceSpread(key) {
   return isCoreTime() ? perAccount : perAccount + NONCORE_SPREAD_PIPS;
 }
 
-function makeQuote(key, price, sides = {}) {
-  const usable = (value) => value !== null && value !== undefined
-    && Number.isFinite(Number(value)) && Number(value) > 0;
-  const rawBid = usable(sides.bid) ? Number(sides.bid) : null;
-  const rawAsk = usable(sides.ask) ? Number(sides.ask) : null;
+function makeQuote(key, price) {
+  const mid = Math.round(Number(price) * 1000) / 1000;
+  if (!Number.isFinite(mid) || mid <= 0) return null;
+
   const referenceSpread = quoteReferenceSpread(key);
-  const spreadValue = referenceSpread / 100;
-  let bid;
-  let ask;
-  let source = "estimated";
+  const spreadTicks = Math.max(1, Math.round(referenceSpread * 10));
+  const bidTicks = Math.round(mid * 1000) - Math.floor(spreadTicks / 2);
+  const askTicks = bidTicks + spreadTicks;
+  const bid = bidTicks / 1000;
+  const ask = askTicks / 1000;
 
-  if (rawBid !== null && rawAsk !== null && rawAsk >= rawBid) {
-    bid = rawBid;
-    ask = rawAsk;
-    source = "feed";
-  } else if (rawBid !== null) {
-    bid = rawBid;
-    ask = bid + spreadValue;
-    source = "mixed";
-  } else if (rawAsk !== null) {
-    ask = rawAsk;
-    bid = ask - spreadValue;
-    source = "mixed";
-  } else {
-    const mid = Number(price);
-    if (!Number.isFinite(mid) || mid <= 0) return null;
-    bid = mid - spreadValue / 2;
-    ask = mid + spreadValue / 2;
-  }
-
-  const mid = (bid + ask) / 2;
   return {
     bid,
     mid,
     ask,
-    spreadPips: (ask - bid) * 100,
-    source,
-    rawBid,
-    rawAsk,
+    spreadPips: spreadTicks / 10,
+    source: "estimated",
   };
 }
 
@@ -935,16 +913,8 @@ function renderQuotePanel(key) {
   if (spreadEl) spreadEl.textContent = `SP ${quote.spreadPips.toFixed(1)} pips`;
   const sourceEl = document.getElementById(`quote-source-${key}`);
   if (sourceEl) {
-    sourceEl.textContent = quote.source === "feed"
-      ? "配信気配"
-      : quote.source === "mixed"
-        ? "片側配信＋参考値"
-        : "アプリ内参考推定";
-    sourceEl.title = quote.source === "feed"
-      ? "Yahoo Financeストリームから受信したBid/Ask。ブローカー価格との一致は保証されません"
-      : quote.source === "mixed"
-        ? "片側のみ配信されたため、反対側を選択口座・時間帯のアプリ内参考値で推定。実際の提示価格ではありません"
-        : "Bid/Askが配信されないため、選択口座・時間帯のアプリ内参考値から算出。実際の提示価格ではありません";
+    sourceEl.textContent = "口座基準の参考推定";
+    sourceEl.title = "中値と選択口座・時間帯の基準スプレッドから算出した参考値です。実際の取引会社の提示価格ではありません";
   }
 }
 
@@ -987,9 +957,9 @@ function updateLiveBarFromPrice(key, price, bar) {
   }
 }
 
-function applyIncomingPrice(key, newPrice, bar, sides = null) {
+function applyIncomingPrice(key, newPrice, bar) {
   if (newPrice == null || Number.isNaN(Number(newPrice))) return;
-  const quote = makeQuote(key, newPrice, sides || {});
+  const quote = makeQuote(key, newPrice);
   if (!quote) return;
   const price = quote.mid;
   const prevPrice = state.lastPrice[key];
@@ -1391,6 +1361,26 @@ function ensureChart(key) {
     });
   }
 
+  const tickFormatters = {
+    Year: new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric" }),
+    Month: new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric" }),
+    DayOfMonth: new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" }),
+    Time: new Intl.DateTimeFormat("ja-JP", {
+      timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }),
+  };
+  st.chart.applyOptions({
+    timeScale: {
+      tickMarkFormatter: (time, tickMarkType) => {
+        const timestamp = typeof time === "number"
+          ? time
+          : Date.UTC(time.year, time.month - 1, time.day) / 1000;
+        const formatter = tickFormatters[tickMarkType] || tickFormatters.Time;
+        return formatter.format(new Date(timestamp * 1000));
+      },
+    },
+  });
+
   // LightweightCharts v3.8.0 用 ResizeObserver
   if (typeof ResizeObserver !== "undefined") {
     st.resizeObserver = new ResizeObserver((entries) => {
@@ -1420,7 +1410,15 @@ async function loadHistory(key, force = false) {
       ? `/api/history?symbol=${key}&interval=${tf.iv}`
       : staticData(`history-${key}-${tf.iv}.json`);
     const data = await loadJson(url, `history-${key}-${tf.iv}.json`);
-    let candles = data.candles || [];
+    let candles = Array.isArray(data.candles) ? data.candles.filter((candle) => {
+      const values = [candle.time, candle.open, candle.high, candle.low, candle.close].map(Number);
+      return values.every(Number.isFinite)
+        && values[0] > 0
+        && values[0] <= Date.now() / 1000 + 60
+        && values[1] > 0
+        && values[2] >= Math.max(values[1], values[3], values[4])
+        && values[3] <= Math.min(values[1], values[2], values[4]);
+    }) : [];
     // 日足・週足・月足・4時間足すべてタイムスタンプバケットを正規化
     candles = aggregateBars(candles, tf.id);
     st.candles = candles.slice(-600);
@@ -1600,9 +1598,9 @@ function renderChartData(key, fullReset = false) {
   if (st.noteEl) {
     const tf = TF_LIST.find((t) => t.id === st.tf);
     const tfName = tf.label.endsWith("足") ? tf.label : `${tf.label}足`;
-    const liveCount = st.live1m.size;
     const updatedClock = jstParts().clock;
-    st.noteEl.textContent = `${tfName} ・ ${candles.length}本表示 ・ リアルタイム足 ${liveCount}本蓄積 ・ 最終更新 ${updatedClock}`;
+    const liveStatus = state.directConnected || state.streamConnected ? "リアルタイム更新中" : "リアルタイム待機";
+    st.noteEl.textContent = `${tfName} ・ ${candles.length}本表示 ・ ${liveStatus} ・ 最終更新 ${updatedClock}`;
   }
 }
 
@@ -1727,9 +1725,9 @@ async function fallbackQuotePoll() {
 function startDirectFeed() {
   if (!window.FXDirect) return;
   window.FXDirect.start({
-    onPrice: (key, price, tick) => {
+    onPrice: (key, price) => {
       if (!CHARTS[key]) return;
-      applyIncomingPrice(key, price, null, tick);
+      applyIncomingPrice(key, price, null);
     },
     onStatus: (connected) => {
       state.directConnected = connected;
@@ -2264,11 +2262,8 @@ function initAccountToggle() {
 function refreshEstimatedQuotes() {
   for (const key of ["nzdjpy", "gbpjpy"]) {
     const current = state.quotes[key];
-    if (!current || current.source === "feed") continue;
-    state.quotes[key] = makeQuote(key, current.mid, {
-      bid: current.rawBid,
-      ask: current.rawAsk,
-    });
+    if (!current) continue;
+    state.quotes[key] = makeQuote(key, current.mid);
     renderQuotePanel(key);
   }
 }
